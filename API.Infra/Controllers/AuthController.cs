@@ -37,5 +37,24 @@ namespace API.Infra.Controllers
 
             return Ok("¡Usuario registrado con éxito!");
         }
+
+        [HttpPost("login")]
+        public async Task<IActionResult> Login([FromBody] LoginDto request)
+        {
+            // 1. Buscar el usuario en la tabla de SQL
+            var usuario = await _context.Users
+                .FirstOrDefaultAsync(u => u.Email == request.Email);
+
+            // 2. Validar existencia y coincidencia de contraseña
+            if (usuario == null || usuario.Password != request.Password)
+            {
+                return BadRequest("Correo o contraseña incorrectos.");
+            }
+
+
+
+            // 3. Respuesta de éxito
+            return Ok(new { mensaje = "Inicio de sesión exitoso", email = usuario.Email });
         }
+    }
 }
