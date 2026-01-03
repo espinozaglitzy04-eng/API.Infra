@@ -4,6 +4,10 @@ using API.Infra.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 namespace API.Infra.Controllers
 {
@@ -12,10 +16,12 @@ namespace API.Infra.Controllers
     public class AuthController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly IConfiguration _configuration;
 
-        public AuthController(ApplicationDbContext context)
+        public AuthController(ApplicationDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _configuration = configuration;
         }
 
         [HttpPost("registrar")]
@@ -52,9 +58,27 @@ namespace API.Infra.Controllers
             }
 
 
-
             // 3. Respuesta de éxito
-            return Ok(new { mensaje = "Inicio de sesión exitoso", email = usuario.Email });
+            var token = GenerarTokenJWT(usuario.Email);
+            return Ok(new { email = usuario.Email, token = token });
+        }
+
+        private string GenerarTokenJWT(string email)
+        {
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _configuration["Jwt:Issuer"],
+                audience: _configuration["Jwt:Audience"],
+                claims: new[] { new Claim(ClaimTypes.Name, email) },
+                expires: DateTime.Now.AddDays(1),
+                signingCredentials: creds
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }
+
 }
+
